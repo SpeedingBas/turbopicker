@@ -91,22 +91,8 @@
     <option value="diesel">Diesel</option>
   </select>
 
-  <label for="intercooler">Intercooler:</label>
-  <select id="intercooler">
-    <option value="none">Ingen intercooler</option>
-    <option value="airair" selected>Air-to-air</option>
-    <option value="airwater">Air-to-water</option>
-    <option value="motorsport">High efficiency / Motorsport</option>
-  </select>
-
-  <label for="altitude">Höjd över havet (meter):</label>
-  <input type="number" id="altitude" min="0" value="100" required />
-
   <label for="rpm">Varvtal vid maxeffekt:</label>
   <input type="number" id="rpm" min="1000" step="100" value="7500" required />
-
-  <label for="airtemp">Lufttemperatur (°C):</label>
-  <input type="number" id="airtemp" value="25" required />
 
   <button type="button" onclick="beraknaTurbo()">Hitta din turbo</button>
 
@@ -211,27 +197,14 @@
       }
     }
 
-    function getIntercoolerText(intercooler) {
-      switch (intercooler) {
-        case "none": return "ingen intercooler";
-        case "airair": return "air-to-air intercooler";
-        case "airwater": return "air-to-water intercooler";
-        case "motorsport": return "high efficiency / motorsport intercooler";
-        default: return "vald intercooler";
-      }
-    }
-
     function beraknaTurbo() {
       const hp = parseFloat(document.getElementById('hp').value);
       const displacement = parseFloat(document.getElementById('displacement').value);
       const valves = parseInt(document.getElementById('valves').value);
       const fuel = document.getElementById('fuel').value;
-      const intercooler = document.getElementById('intercooler').value;
-      const altitude = parseFloat(document.getElementById('altitude').value);
       const rpm = parseFloat(document.getElementById('rpm').value);
-      const airtemp = parseFloat(document.getElementById('airtemp').value);
 
-      if (!hp || !displacement || !valves || !rpm || altitude < 0 || isNaN(airtemp)) {
+      if (!hp || !displacement || !valves || !rpm) {
         alert("Fyll i alla fält med giltiga värden.");
         return;
       }
@@ -265,9 +238,6 @@
         hp <= turbo.maxHp
       );
 
-      const hotAir = airtemp >= 30;
-      const highAltitude = altitude >= 800;
-      const veryHighAltitude = altitude >= 1500;
       const closeToLimit = positionInRange >= 0.85;
       const smallEngineHighPower = displacement <= 2.0 && hp >= 650;
       const lowRpmHighPower = rpm <= 6000 && hp >= 650;
@@ -276,28 +246,16 @@
         warnings.push("Effektmålet ligger nära den rekommenderade turbons maxkapacitet.");
       }
 
-      if (hotAir) {
-        warnings.push("Hög lufttemperatur minskar luftdensiteten och kan kräva mer marginal i turboaggregatet.");
+      if (closeToLimit && recommendedIndex < turboData.length - 1) {
+        alternative = turboData[recommendedIndex + 1] || null;
       }
 
-      if (highAltitude) {
-        warnings.push("Hög höjd över havet minskar luftdensiteten och kan påverka turboladdarens arbetsområde.");
+      if (displacement < recommended.minDisplacement) {
+        warnings.push("Motorvolymen är mindre än det rekommenderade området för denna turbinhjulsstorlek. Det kan ge senare spool och kräva noggrann dimensionering.");
       }
 
-      if (veryHighAltitude) {
-        warnings.push("Vid mycket hög höjd kan nästa större turbo vara ett bättre val om effektmålet är viktigt.");
-      }
-
-      if (intercooler === "none" && hp > 350) {
-        warnings.push("För detta effektmål rekommenderas en effektiv intercooler.");
-      }
-
-      if (intercooler === "motorsport") {
-        positives.push("En effektiv motorsport-intercooler ger bättre marginal vid hög laddlufttemperatur.");
-      }
-
-      if (fuel === "e85" || fuel === "racefuel" || fuel === "methanol") {
-        positives.push("Det valda bränslet lämpar sig bra för högre laddtryck och hög effekt, förutsatt att resten av setupen är rätt dimensionerad.");
+      if (displacement > recommended.maxDisplacement) {
+        warnings.push("Motorvolymen är större än det rekommenderade området för denna turbinhjulsstorlek. Överväg ett aggregat med större turbinhjul.");
       }
 
       if (smallEngineHighPower) {
@@ -312,16 +270,8 @@
         warnings.push("Motorer med färre ventiler per cylinder kan ha lägre flödeskapacitet och kräva mer noggrann matchning.");
       }
 
-      if ((closeToLimit && (hotAir || highAltitude)) || (closeToLimit && recommendedIndex < turboData.length - 1)) {
-        alternative = turboData[recommendedIndex + 1] || null;
-      }
-
-      if (displacement < recommended.minDisplacement) {
-        warnings.push("Motorvolymen är mindre än det rekommenderade området för denna turbinhjulsstorlek. Det kan ge senare spool och kräva noggrann dimensionering.");
-      }
-
-      if (displacement > recommended.maxDisplacement) {
-        warnings.push("Motorvolymen är större än det rekommenderade området för denna turbinhjulsstorlek. Överväg ett aggregat med större turbinhjul.");
+      if (fuel === "e85" || fuel === "racefuel" || fuel === "methanol") {
+        positives.push("Det valda bränslet lämpar sig bra för högre laddtryck och hög effekt, förutsatt att resten av setupen är rätt dimensionerad.");
       }
 
       let html = `
@@ -331,7 +281,7 @@
           <p><strong>Turbinhjul:</strong> ${recommended.turbineInducer} inducer<br />
           <strong>Motorvolym:</strong> cirka ${recommended.minDisplacement.toFixed(1).replace('.', ',')} till max ${recommended.maxDisplacement.toFixed(1).replace('.', ',')} liter<br />
           <strong>Notering:</strong> ${recommended.note}</p>
-          <p>Baserat på ett effektmål på <strong>${hp} hk</strong>, motorvolym på <strong>${displacement.toFixed(1)}L</strong>, <strong>${valves}</strong> ventiler per cylinder, <strong>${getFuelText(fuel)}</strong>, <strong>${getIntercoolerText(intercooler)}</strong>, <strong>${altitude} m</strong> höjd, <strong>${rpm} rpm</strong> vid maxeffekt och <strong>${airtemp}°C</strong> lufttemperatur.</p>
+          <p>Baserat på ett effektmål på <strong>${hp} hk</strong>, motorvolym på <strong>${displacement.toFixed(1)}L</strong>, <strong>${valves}</strong> ventiler per cylinder, <strong>${getFuelText(fuel)}</strong> och varvtal vid maxeffekt på <strong>${rpm} rpm</strong>.</p>
           <a class="link-button" href="${recommended.url}" target="_blank">Visa ${recommended.name}</a>
       `;
 
@@ -359,7 +309,7 @@
         html += `
           <div class="notice">
             <strong>Alternativ med mer marginal: ${alternative.name}</strong><br />
-            ${alternative.name} passar upp till cirka ${alternative.maxHp} hk. ${alternative.note}. Eftersom din setup ligger nära gränsen, eller används i varmare/högre miljö, kan detta vara ett bättre val om du vill ha mer framtida effektpotential.
+            ${alternative.name} passar upp till cirka ${alternative.maxHp} hk. ${alternative.note}. Eftersom din setup ligger nära gränsen kan detta vara ett bättre val.
           </div>
         `;
       }
@@ -377,7 +327,7 @@
       }
 
       html += `
-        <p><small>Obs: Detta är en förenklad rekommendation baserad på effektmål och generell motordata. Slutlig turbomatchning bör även ta hänsyn till kompressormapp, laddtryck, avgashus, kamaxlar, grenrör, bränslesystem och användningsområde.</small></p>
+        <p><small>Obs: Detta är en förenklad rekommendation baserad på effektmål och generell motordata. Slutlig turbomatchning bör även ta hänsyn till kompressormapp, laddtryck, avgashus, och luftintag.</small></p>
       `;
 
       document.getElementById('res-content').innerHTML = html;
