@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Turbokalkylator</title>
+  <style>
+    /* Centrerar layouten och begränsar bredden på desktop */
+    body { 
+      max-width: 60%; 
+      margin: 0 auto; 
+      padding: 20px;
+      font-family: Arial, sans-serif; 
+    }
+
+    /* Gör logotypen 200px bred */
+    .header-image {
+      width: 200px;
+      height: auto;
+      margin-bottom: 20px;
+      display: block;
+    }
+
+    /* Anpassning för mobila skärmar så den inte blir för smal */
+    @media (max-width: 768px) {
+      body {
+        max-width: 95%;
+      }
+    }
+
+    label { display: block; margin: 8px 0 4px; font-weight: bold; }
+    input, select { width: 100%; padding: 10px; font-size: 1em; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+    button {
+      margin-top: 12px;
+      padding: 12px 18px;
+      font-size: 1em;
+      background-color: #e47911;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      width: 100%;
+    }
+    button:hover { background-color: #c8660d; }
+    #result { margin-top: 20px; padding: 12px; background: #f9f9f9; border: 1px solid #ddd; border-radius: 4px; }
+    .turbo-card { margin-top: 12px; padding: 12px; background: white; border: 1px solid #ddd; border-radius: 4px; }
+    .turbo-title { font-size: 1.3em; font-weight: bold; margin-bottom: 6px; }
+    .notice { margin-top: 10px; padding: 10px; background: #fff3cd; border: 1px solid #ffeeba; border-radius: 4px; }
+    .good { margin-top: 10px; padding: 10px; background: #e8f5e9; border: 1px solid #c8e6c9; border-radius: 4px; }
+    .link-button {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 9px 12px;
+      background-color: #e47911;
+      color: white;
+      text-decoration: none;
+      border-radius: 4px;
+      font-weight: bold;
+    }
+    .secondary-link { display: inline-block; margin-top: 10px; margin-left: 8px; color: #333; }
+    small { color: #666; }
+  </style>
+</head>
+<body>
+
+  <img src="https://www.speeding.nu/thumb/53175/0x0/Speeding-logga-banner-new.webp" alt="Speeding Logo" class="header-image">
+
+  <h2>Turbokalkylator</h2>
+  <p>Fyll i motordata för att få en rekommendation på passande turboaggregat.</p>
+
+  <label for="hp">Effektmål på veven (hk):</label>
+  <input type="number" id="hp" min="1" value="600" required />
+
+  <label for="displacement">Motorvolym (liter):</label>
+  <input type="number" id="displacement" min="0.1" step="0.1" value="2.0" required />
+
+  <label for="valves">Ventiler per cylinder:</label>
+  <select id="valves">
+    <option value="2">2</option>
+    <option value="3">3</option>
+    <option value="4" selected>4</option>
+    <option value="5">5</option>
+  </select>
+
+  <label for="fuel">Bränsle:</label>
+  <select id="fuel">
+    <option value="gasoline">Bensin</option>
+    <option value="e85" selected>E85</option>
+    <option value="racefuel">Race fuel</option>
+    <option value="methanol">Metanol</option>
+    <option value="diesel">Diesel</option>
+  </select>
+
+  <label for="intercooler">Intercooler:</label>
+  <select id="intercooler">
+    <option value="none">Ingen intercooler</option>
+    <option value="airair" selected>Air-to-air</option>
+    <option value="airwater">Air-to-water</option>
+    <option value="motorsport">High efficiency / Motorsport</option>
+  </select>
+
+  <label for="altitude">Höjd över havet (meter):</label>
+  <input type="number" id="altitude" min="0" value="100" required />
+
+  <label for="rpm">Varvtal vid maxeffekt:</label>
+  <input type="number" id="rpm" min="1000" step="100" value="7500" required />
+
+  <label for="airtemp">Lufttemperatur (°C):</label>
+  <input type="number" id="airtemp" value="25" required />
+
+  <button type="button" onclick="beraknaTurbo()">Hitta din turbo</button>
+
+  <div id="result">
+    <h3>Resultat</h3>
+    <div id="res-content">Fyll i värden och klicka på Hitta din turbo.</div>
+  </div>
+
+  <script>
+    const turboData = [
+      {
+        name: "Hurricane 4849-550",
+        maxHp: 550,
+        minDisplacement: 1.4,
+        maxDisplacement: 3.0,
+        turbineInducer: "49mm",
+        note: "49mm inducer turbinhjul klarar cirka 1,4 till max 3,0 liter motorvolym",
+        url: "https://www.speeding.nu/p/turbo-tillbehor/turbo/hurricane-turbo/hurricane-4849-550-turbo-supercore.html"
+      },
+      {
+        name: "Hurricane 5449-660",
+        maxHp: 660,
+        minDisplacement: 1.4,
+        maxDisplacement: 3.0,
+        turbineInducer: "49mm",
+        note: "49mm inducer turbinhjul klarar cirka 1,4 till max 3,0 liter motorvolym",
+        url: "https://www.speeding.nu/p/turbo-tillbehor/turbo/hurricane-turbo/hurricane-5449-660-turbo-supercore.html"
+      },
+      {
+        name: "Hurricane 5455-660",
+        maxHp: 660,
+        minDisplacement: 2.0,
+        maxDisplacement: 3.5,
+        turbineInducer: "55mm",
+        note: "55mm inducer turbinhjul klarar cirka 2,0 till max 3,5 liter motorvolym",
+        url: "https://www.speeding.nu/p/turbo-tillbehor/turbo/hurricane-turbo/hurricane-5455-660-turbo-supercore.html"
+      },
+      {
+        name: "Hurricane 5855-770",
+        maxHp: 770,
+        minDisplacement: 2.0,
+        maxDisplacement: 3.5,
+        turbineInducer: "55mm",
+        note: "55mm inducer turbinhjul klarar cirka 2,0 till max 3,5 liter motorvolym",
+        url: "https://www.speeding.nu/p/turbo-tillbehor/turbo/hurricane-turbo/hurricane-5855-770-turbo-supercore.html"
+      },
+      {
+        name: "Hurricane 6255-900",
+        maxHp: 900,
+        minDisplacement: 2.0,
+        maxDisplacement: 3.5,
+        turbineInducer: "55mm",
+        note: "55mm inducer turbinhjul klarar cirka 2,0 till max 3,5 liter motorvolym",
+        url: "https://www.speeding.nu/p/turbo-tillbehor/turbo/hurricane-turbo/hurricane-6255-900-turbo-supercore.html"
+      },
+      {
+        name: "Hurricane 6262-900",
+        maxHp: 900,
+        minDisplacement: 2.0,
+        maxDisplacement: 5.5,
+        turbineInducer: "62mm",
+        note: "62mm inducer turbinhjul klarar cirka 2,0 till max 5,5 liter motorvolym",
+        url: "https://www.speeding.nu/p/turbo-tillbehor/turbo/hurricane-turbo/hurricane-6262-900-turbo-supercore.html"
+      },
+      {
+        name: "Hurricane 6862-1050",
+        maxHp: 1050,
+        minDisplacement: 2.0,
+        maxDisplacement: 5.5,
+        turbineInducer: "62mm",
+        note: "62mm inducer turbinhjul klarar cirka 2,0 till max 5,5 liter motorvolym",
+        url: "https://www.speeding.nu/p/turbo-tillbehor/turbo/hurricane-turbo/hurricane-6862-1050-turbo-supercore.html"
+      },
+      {
+        name: "Hurricane 7375-1200",
+        maxHp: 1200,
+        minDisplacement: 2.0,
+        maxDisplacement: 8.0,
+        turbineInducer: "75mm",
+        note: "75mm inducer turbinhjul klarar cirka 2,0 till max 8,0 liter motorvolym",
+        url: "https://www.speeding.nu/p/turbo-tillbehor/turbo/hurricane-turbo/hurricane-7375-1200-turbo-supercore-96314.html"
+      },
+      {
+        name: "Hurricane 7975-1450",
+        maxHp: 1450,
+        minDisplacement: 2.0,
+        maxDisplacement: 8.0,
+        turbineInducer: "75mm",
+        note: "75mm inducer turbinhjul klarar cirka 2,0 till max 8,0 liter motorvolym",
+        url: "https://www.speeding.nu/p/turbo-tillbehor/turbo/hurricane-turbo/hurricane-7975-1450-turbo-supercore.html"
+      }
+    ];
+
+    function getFuelText(fuel) {
+      switch (fuel) {
+        case "gasoline": return "bensin";
+        case "e85": return "E85";
+        case "racefuel": return "race fuel";
+        case "methanol": return "metanol";
+        case "diesel": return "diesel";
+        default: return "valt bränsle";
+      }
+    }
+
+    function getIntercoolerText(intercooler) {
+      switch (intercooler) {
+        case "none": return "ingen intercooler";
+        case "airair": return "air-to-air intercooler";
+        case "airwater": return "air-to-water intercooler";
+        case "motorsport": return "high efficiency / motorsport intercooler";
+        default: return "vald intercooler";
+      }
+    }
+
+    function beraknaTurbo() {
+      const hp = parseFloat(document.getElementById('hp').value);
+      const displacement = parseFloat(document.getElementById('displacement').value);
+      const valves = parseInt(document.getElementById('valves').value);
+      const fuel = document.getElementById('fuel').value;
+      const intercooler = document.getElementById('intercooler').value;
+      const altitude = parseFloat(document.getElementById('altitude').value);
+      const rpm = parseFloat(document.getElementById('rpm').value);
+      const airtemp = parseFloat(document.getElementById('airtemp').value);
+
+      if (!hp || !displacement || !valves || !rpm || altitude < 0 || isNaN(airtemp)) {
+        alert("Fyll i alla fält med giltiga värden.");
+        return;
+      }
+
+      let recommended = turboData.find(turbo => hp <= turbo.maxHp && displacement >= turbo.minDisplacement && displacement <= turbo.maxDisplacement);
+
+      if (!recommended) {
+        recommended = turboData.find(turbo => hp <= turbo.maxHp);
+      }
+
+      if (!recommended) {
+        document.getElementById('res-content').innerHTML = `
+          <div class="notice">
+            Effektmålet är högre än 1450 hk. Kontakta oss för en specialrekommendation.
+          </div>
+        `;
+        return;
+      }
+
+      const recommendedIndex = turboData.indexOf(recommended);
+      const previousMaxHp = recommendedIndex > 0 ? turboData[recommendedIndex - 1].maxHp : 0;
+      const hpRange = recommended.maxHp - previousMaxHp;
+      const positionInRange = (hp - previousMaxHp) / hpRange;
+
+      let warnings = [];
+      let positives = [];
+      let alternative = null;
+      let samePowerAlternatives = turboData.filter(turbo =>
+        turbo.name !== recommended.name &&
+        turbo.maxHp === recommended.maxHp &&
+        hp <= turbo.maxHp
+      );
+
+      const hotAir = airtemp >= 30;
+      const highAltitude = altitude >= 800;
+      const veryHighAltitude = altitude >= 1500;
+      const closeToLimit = positionInRange >= 0.85;
+      const smallEngineHighPower = displacement <= 2.0 && hp >= 650;
+      const lowRpmHighPower = rpm <= 6000 && hp >= 650;
+
+      if (closeToLimit) {
+        warnings.push("Effektmålet ligger nära den rekommenderade turbons maxkapacitet.");
+      }
+
+      if (hotAir) {
+        warnings.push("Hög lufttemperatur minskar luftdensiteten och kan kräva mer marginal i turboaggregatet.");
+      }
+
+      if (highAltitude) {
+        warnings.push("Hög höjd över havet minskar luftdensiteten och kan påverka turboladdarens arbetsområde.");
+      }
+
+      if (veryHighAltitude) {
+        warnings.push("Vid mycket hög höjd kan nästa större turbo vara ett bättre val om effektmålet är viktigt.");
+      }
+
+      if (intercooler === "none" && hp > 350) {
+        warnings.push("För detta effektmål rekommenderas en effektiv intercooler.");
+      }
+
+      if (intercooler === "motorsport") {
+        positives.push("En effektiv motorsport-intercooler ger bättre marginal vid hög laddlufttemperatur.");
+      }
+
+      if (fuel === "e85" || fuel === "racefuel" || fuel === "methanol") {
+        positives.push("Det valda bränslet lämpar sig bra för högre laddtryck och hög effekt, förutsatt att resten av setupen är rätt dimensionerad.");
+      }
+
+      if (smallEngineHighPower) {
+        warnings.push("Högt effektmål i förhållande till motorvolym kan ge senare spool och kräva högre laddtryck.");
+      }
+
+      if (lowRpmHighPower) {
+        warnings.push("Högt effektmål vid relativt lågt maxeffektvarv kan kräva större motorvolym eller noggrann matchning av turbo och avgashus.");
+      }
+
+      if (valves <= 2 && hp > 600) {
+        warnings.push("Motorer med färre ventiler per cylinder kan ha lägre flödeskapacitet och kräva mer noggrann matchning.");
+      }
+
+      if ((closeToLimit && (hotAir || highAltitude)) || (closeToLimit && recommendedIndex < turboData.length - 1)) {
+        alternative = turboData[recommendedIndex + 1] || null;
+      }
+
+      if (displacement < recommended.minDisplacement) {
+        warnings.push("Motorvolymen är mindre än det rekommenderade området för denna turbinhjulsstorlek. Det kan ge senare spool och kräva noggrann dimensionering.");
+      }
+
+      if (displacement > recommended.maxDisplacement) {
+        warnings.push("Motorvolymen är större än det rekommenderade området för denna turbinhjulsstorlek. Överväg ett aggregat med större turbinhjul.");
+      }
+
+      let html = `
+        <div class="turbo-card">
+          <div class="turbo-title">Rekommenderad turbo: ${recommended.name}</div>
+          <p><strong>${recommended.name}</strong> passar applikationer upp till cirka <strong>${recommended.maxHp} hk</strong>.</p>
+          <p><strong>Turbinhjul:</strong> ${recommended.turbineInducer} inducer<br />
+          <strong>Motorvolym:</strong> cirka ${recommended.minDisplacement.toFixed(1).replace('.', ',')} till max ${recommended.maxDisplacement.toFixed(1).replace('.', ',')} liter<br />
+          <strong>Notering:</strong> ${recommended.note}</p>
+          <p>Baserat på ett effektmål på <strong>${hp} hk</strong>, motorvolym på <strong>${displacement.toFixed(1)}L</strong>, <strong>${valves}</strong> ventiler per cylinder, <strong>${getFuelText(fuel)}</strong>, <strong>${getIntercoolerText(intercooler)}</strong>, <strong>${altitude} m</strong> höjd, <strong>${rpm} rpm</strong> vid maxeffekt och <strong>${airtemp}°C</strong> lufttemperatur.</p>
+          <a class="link-button" href="${recommended.url}" target="_blank">Visa ${recommended.name}</a>
+      `;
+
+      if (alternative) {
+        html += `<a class="secondary-link" href="${alternative.url}" target="_blank">Jämför med ${alternative.name}</a>`;
+      }
+
+      if (samePowerAlternatives.length > 0) {
+        samePowerAlternatives.forEach(item => {
+          html += `<a class="secondary-link" href="${item.url}" target="_blank">Alternativ: ${item.name}</a>`;
+        });
+      }
+
+      html += `</div>`;
+
+      if (samePowerAlternatives.length > 0) {
+        html += `<div class="good"><strong>Alternativ inom samma effektklass:</strong><ul>`;
+        samePowerAlternatives.forEach(item => {
+          html += `<li><strong>${item.name}</strong> - upp till cirka ${item.maxHp} hk. ${item.note}</li>`;
+        });
+        html += `</ul></div>`;
+      }
+
+      if (alternative) {
+        html += `
+          <div class="notice">
+            <strong>Alternativ med mer marginal: ${alternative.name}</strong><br />
+            ${alternative.name} passar upp till cirka ${alternative.maxHp} hk. ${alternative.note}. Eftersom din setup ligger nära gränsen, eller används i varmare/högre miljö, kan detta vara ett bättre val om du vill ha mer framtida effektpotential.
+          </div>
+        `;
+      }
+
+      if (warnings.length > 0) {
+        html += `<div class="notice"><strong>Att tänka på:</strong><ul>`;
+        warnings.forEach(warning => html += `<li>${warning}</li>`);
+        html += `</ul></div>`;
+      }
+
+      if (positives.length > 0) {
+        html += `<div class="good"><strong>Positivt för setupen:</strong><ul>`;
+        positives.forEach(positive => html += `<li>${positive}</li>`);
+        html += `</ul></div>`;
+      }
+
+      html += `
+        <p><small>Obs: Detta är en förenklad rekommendation baserad på effektmål och generell motordata. Slutlig turbomatchning bör även ta hänsyn till kompressormapp, laddtryck, avgashus, kamaxlar, grenrör, bränslesystem och användningsområde.</small></p>
+      `;
+
+      document.getElementById('res-content').innerHTML = html;
+    }
+
+    beraknaTurbo();
+  </script>
+
+</body>
+</html>
